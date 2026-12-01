@@ -35,9 +35,17 @@ security:
             # https://symfony.com/doc/current/security/impersonating_user.html
             # switch_user: true
 
+    # Héritage des rôles : chaque rôle inclut les droits de ceux qu'il liste.
+    # Le visiteur (non connecté) n'a pas de rôle : les pages publiques utilisent PUBLIC_ACCESS.
+    role_hierarchy:
+        ROLE_AUTEUR: ROLE_ABONNE
+        ROLE_DESIGNER: ROLE_ABONNE
+        ROLE_FOURNISSEUR: ROLE_ABONNE
+        ROLE_ADMIN: [ROLE_AUTEUR, ROLE_DESIGNER, ROLE_FOURNISSEUR]
+
     # Note: Only the *first* matching rule is applied
     access_control:
-        - { path: ^/utilisateur, roles: ROLE_USER }
+        - { path: ^/utilisateur, roles: ROLE_ABONNE }
         # - { path: ^/admin, roles: ROLE_ADMIN }
 
 when@test:

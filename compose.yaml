@@ -10,7 +10,8 @@ services:
         volumes: # A changer en prod
             - ./backend:/app
         depends_on:
-            - db
+            db:
+                condition: service_healthy # attend que MySQL accepte les connexions
 
     # React (Vite) -> http://localhost:5173
     frontend:
@@ -37,6 +38,13 @@ services:
             MYSQL_PASSWORD: ${MYSQL_PASSWORD}
         volumes:
             - db_data:/var/lib/mysql
+        # « healthy » seulement quand MySQL répond en TCP (pas pendant son initialisation)
+        healthcheck:
+            test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u $$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+            start_period: 30s
 
     # phpMyAdmin -> http://localhost:8080 (identifiants MYSQL_USER / MYSQL_PASSWORD du .env)
     phpmyadmin:

@@ -15,4 +15,5 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "composer install && php -S 0.0.0.0:8000 -t public"]
+# Applique les migrations Doctrine en attente avant de lancer le serveur
+CMD ["sh", "-c", "composer install && php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && php -S 0.0.0.0:8000 -t public"]

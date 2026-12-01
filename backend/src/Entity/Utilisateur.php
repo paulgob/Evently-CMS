@@ -34,6 +34,10 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private ?\DateTimeImmutable $dateInscription = null;
 
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false)]
+    private ?Role $role = null;
+
     public function __construct()
     {
         $this->dateInscription = new \DateTimeImmutable();
@@ -91,15 +95,6 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     }
 
     /**
-     * @return list<string>
-     */
-    public function getRoles(): array
-    {
-        // TODO : Relier les rôles à l'entité Utilisateur si nécessaire.
-        return ['ROLE_USER'];
-    }
-
-    /**
      * Requis par UserInterface en Symfony 7.x (déprécié depuis 7.3, supprimé en 8.0).
      * Aucune donnée sensible temporaire (ex. mot de passe en clair) n'est stockée sur l'entité.
      */
@@ -118,5 +113,25 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         $this->dateInscription = $dateInscription;
 
         return $this;
+    }
+
+    public function getRole(): ?Role
+    {
+        return $this->role;
+    }
+
+    public function setRole(?Role $role): static
+    {
+        $this->role = $role;
+
+        return $this;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getRoles(): array
+    {
+        return [$this->role?->getCode()];
     }
 }
