@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Media;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -16,28 +17,33 @@ class MediaRepository extends ServiceEntityRepository
         parent::__construct($registry, Media::class);
     }
 
-//    /**
-//     * @return Media[] Returns an array of Media objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('m')
-//            ->andWhere('m.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('m.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
+    public function findOneByEmpreinte(string $empreinte): ?Media
+    {
+        return $this->findOneBy(['empreinte' => $empreinte]);
+    }
 
-//    public function findOneBySomeField($value): ?Media
-//    {
-//        return $this->createQueryBuilder('m')
-//            ->andWhere('m.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+    /**
+     * @return array{items: Media[], total: int}
+     */
+    public function findPaginated(?string $type, int $page, int $limit = 24): array
+    {
+        $page = max(1, $page);
+
+        $qb = $this->createQueryBuilder('m')
+            ->orderBy('m.dateAjout', 'DESC')
+            ->setFirstResult(($page - 1) * $limit)
+            ->setMaxResults($limit);
+
+        if ($type === 'image') {
+            $qb->andWhere('m.typeMime LIKE :type')
+                ->setParameter('type', 'image/%');
+        }
+
+        $paginator = new Paginator($qb);
+
+        return [
+            'items' => iterator_to_array($paginator),
+            'total' => count($paginator),
+        ];
+    }
 }
