@@ -9,7 +9,6 @@ use App\Repository\MediaRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Validator\Constraints as Assert;
-use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -45,7 +44,7 @@ class MediaUploader
             uploadIniSizeErrorMessage: 'Le fichier dépasse la taille maximale autorisée ({{ limit }} {{ suffix }}).',
         ));
         if (count($violations) > 0) {
-            throw new MediaInvalideException($this->violationsToArray($violations, 'fichier'));
+            throw MediaInvalideException::fromViolations($violations, 'fichier');
         }
 
         // 2. Ce fichier existe-t-il déjà ? Si oui, on réutilise le média existant.
@@ -84,7 +83,7 @@ class MediaUploader
 
             $violations = $this->validator->validate($media);
             if (count($violations) > 0) {
-                throw new MediaInvalideException($this->violationsToArray($violations, 'media'));
+                throw MediaInvalideException::fromViolations($violations, 'media');
             }
 
             $this->entityManager->persist($media);
@@ -96,18 +95,5 @@ class MediaUploader
         }
 
         return new MediaUploadResult($media, true);
-    }
-
-    /** @return array<string, string[]> */
-    private function violationsToArray(ConstraintViolationListInterface $violations, string $champParDefaut): array
-    {
-        $errors = [];
-
-        foreach ($violations as $violation) {
-            $champ = $violation->getPropertyPath() ?: $champParDefaut;
-            $errors[$champ][] = (string) $violation->getMessage();
-        }
-
-        return $errors;
     }
 }

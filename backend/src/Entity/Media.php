@@ -36,11 +36,11 @@ class Media
     private ?int $hauteur = null;
 
     #[Assert\NotBlank(message: 'Le texte alternatif est obligatoire.')]
-    #[Assert\Length(max: 255)]
+    #[Assert\Length(max: 255, maxMessage: 'Le texte alternatif ne doit pas dépasser {{ limit }} caractères.')]
     #[ORM\Column(length: 255)]
     private ?string $texteAlternatif = null;
 
-    #[Assert\Length(max: 255)]
+    #[Assert\Length(max: 255, maxMessage: 'Le titre ne doit pas dépasser {{ limit }} caractères.')]
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $titre = null;
 
