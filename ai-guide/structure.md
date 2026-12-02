@@ -31,14 +31,14 @@ Evently-CMS/
 │   │   └── uploads/medias/   # Fichiers des médias envoyés (non commité)
 │   ├── src/
 │   │   ├── Kernel.php
-│   │   ├── Controller/       # RegistrationController, SecurityController, UtilisateurController
+│   │   ├── Controller/       # RegistrationController, SecurityController, UtilisateurController, MediathequeController (pages HTML)
 │   │   │   └── Api/          # Contrôleurs de l'API JSON (préfixe /api) : MediaController
 │   │   ├── Entity/           # Entités Doctrine (Role, Utilisateur, Media)
 │   │   ├── Exception/        # Exceptions métier (MediaInvalideException)
 │   │   ├── Form/             # RegistrationFormType
 │   │   ├── Repository/       # Un repository par entité
 │   │   └── Service/          # Logique métier (InitialRoleAssigner, Media*)
-│   ├── templates/            # Twig du back-office (base, registration/, security/)
+│   ├── templates/            # Twig du back-office (base, registration/, security/, mediatheque/)
 │   └── var/                  # Cache et logs (non commité)
 └── frontend/                 # React 19 + Vite 8
     ├── index.html
@@ -144,6 +144,12 @@ Firewall `main` : provider sur `Utilisateur::email`, authentification `form_logi
 | `/login`       | `app_login`       | Formulaire de connexion (affichage + traitement par le firewall) | public   |
 | `/logout`      | `app_logout`      | Déconnexion (interceptée par le firewall) → `/login`          | —           |
 | `/utilisateur` | `app_utilisateur` | Page d'accueil après connexion (JSON provisoire)              | `ROLE_ABONNE` |
+| `/mediatheque` | `app_mediatheque` | Liste paginée (24 par page) des médias, avec formulaire d'ajout | `ROLE_AUTEUR` |
+| `/mediatheque/ajouter` | `app_mediatheque_upload` | Envoi d'une image (POST, CSRF `media_upload`) → retour à la liste | `ROLE_AUTEUR` |
+| `/mediatheque/{id}/modifier` | `app_mediatheque_edit` | Modification du texte alternatif et du titre (GET/POST, CSRF `media_edit_<id>`) | `ROLE_AUTEUR` |
+| `/mediatheque/{id}/supprimer` | `app_mediatheque_delete` | Suppression d'un média (POST, CSRF `media_delete_<id>`) → retour à la liste | `ROLE_AUTEUR` |
+
+Les pages `/mediatheque` sont du HTML simple sans CSS. Elles réutilisent `MediaUploader`, `MediaEditor` et `MediaNormalizer`, comme l'API. Les messages de succès et d'erreur passent par les messages flash. La suppression ne vérifie pas encore l'usage par un article (TODO).
 
 Rôles : `ROLE_ADMIN` inclut `ROLE_AUTEUR`, `ROLE_DESIGNER` et `ROLE_FOURNISSEUR`, qui incluent chacun `ROLE_ABONNE` (`role_hierarchy` dans `security.yaml`). À l'inscription, `InitialRoleAssigner` donne `ROLE_ADMIN` au tout premier utilisateur et `ROLE_ABONNE` aux suivants.
 
