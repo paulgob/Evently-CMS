@@ -14,7 +14,7 @@ final class Version20261202150039 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return '';
+        return 'Création de la table media';
     }
 
     public function up(Schema $schema): void
