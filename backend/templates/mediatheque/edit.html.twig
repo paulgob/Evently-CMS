@@ -1,0 +1,34 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Modifier une image{% endblock %}
+
+{% block body %}
+    <main>
+        <h1>Modifier une image</h1>
+
+        {% for error in errors %}
+            <p role="alert">{{ error }}</p>
+        {% endfor %}
+
+        <img src="{{ media.url }}" alt="{{ media.texteAlternatif }}" width="300">
+        <p>{{ media.nomOriginal }} ({{ media.typeMime }}, {{ media.largeur }} × {{ media.hauteur }} px)</p>
+
+        <form method="post" action="{{ path('app_mediatheque_edit', {id: media.id}) }}">
+            <div>
+                <label for="texteAlternatif">Texte alternatif (obligatoire)</label>
+                <input type="text" id="texteAlternatif" name="texteAlternatif" value="{{ media.texteAlternatif }}" maxlength="255" required>
+            </div>
+
+            <div>
+                <label for="titre">Titre (facultatif)</label>
+                <input type="text" id="titre" name="titre" value="{{ media.titre }}" maxlength="255">
+            </div>
+
+            <input type="hidden" name="_token" value="{{ csrf_token('media_edit_' ~ media.id) }}">
+
+            <button type="submit">Enregistrer</button>
+        </form>
+
+        <p><a href="{{ path('app_mediatheque') }}">Retour à la médiathèque</a></p>
+    </main>
+{% endblock %}

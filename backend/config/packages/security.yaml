@@ -46,6 +46,7 @@ security:
     # Note: Only the *first* matching rule is applied
     access_control:
         - { path: ^/utilisateur, roles: ROLE_ABONNE }
+        - { path: ^/mediatheque, roles: ROLE_AUTEUR }
         # - { path: ^/admin, roles: ROLE_ADMIN }
 
 when@test:

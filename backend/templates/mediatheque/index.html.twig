@@ -1,0 +1,80 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Médiathèque{% endblock %}
+
+{% block body %}
+    <main>
+        <h1>Médiathèque</h1>
+
+        {% for message in app.flashes('success') %}
+            <p role="status">{{ message }}</p>
+        {% endfor %}
+        {% for message in app.flashes('error') %}
+            <p role="alert">{{ message }}</p>
+        {% endfor %}
+
+        <section>
+            <h2>Ajouter une image</h2>
+
+            <form method="post" action="{{ path('app_mediatheque_upload') }}" enctype="multipart/form-data">
+                <div>
+                    <label for="fichier">Fichier (JPEG, PNG ou WebP, 2 Mo maximum)</label>
+                    <input type="file" id="fichier" name="fichier" accept="image/jpeg,image/png,image/webp" required>
+                </div>
+
+                <div>
+                    <label for="texteAlternatif">Texte alternatif (obligatoire)</label>
+                    <input type="text" id="texteAlternatif" name="texteAlternatif" maxlength="255" required>
+                </div>
+
+                <div>
+                    <label for="titre">Titre (facultatif)</label>
+                    <input type="text" id="titre" name="titre" maxlength="255">
+                </div>
+
+                <input type="hidden" name="_token" value="{{ csrf_token('media_upload') }}">
+
+                <button type="submit">Ajouter</button>
+            </form>
+        </section>
+
+        <section>
+            <h2>Images ({{ total }})</h2>
+
+            {% if medias is empty %}
+                <p>Aucune image pour le moment.</p>
+            {% else %}
+                <ul>
+                    {% for media in medias %}
+                        <li>
+                            <img src="{{ media.url }}" alt="{{ media.texteAlternatif }}" width="150">
+                            <p>
+                                {{ media.titre ?? media.nomOriginal }}<br>
+                                Texte alternatif : {{ media.texteAlternatif }}<br>
+                                {{ media.typeMime }}, {{ media.largeur }} × {{ media.hauteur }} px, {{ (media.taille / 1024)|round }} Ko<br>
+                                Ajouté le {{ media.dateAjout|date('d/m/Y') }}
+                            </p>
+                            <a href="{{ path('app_mediatheque_edit', {id: media.id}) }}">Modifier</a>
+                            <form method="post" action="{{ path('app_mediatheque_delete', {id: media.id}) }}">
+                                <input type="hidden" name="_token" value="{{ csrf_token('media_delete_' ~ media.id) }}">
+                                <button type="submit">Supprimer</button>
+                            </form>
+                        </li>
+                    {% endfor %}
+                </ul>
+
+                {% if pages > 1 %}
+                    <nav aria-label="Pagination">
+                        {% if page > 1 %}
+                            <a href="{{ path('app_mediatheque', {page: page - 1}) }}">Page précédente</a>
+                        {% endif %}
+                        Page {{ page }} sur {{ pages }}
+                        {% if page < pages %}
+                            <a href="{{ path('app_mediatheque', {page: page + 1}) }}">Page suivante</a>
+                        {% endif %}
+                    </nav>
+                {% endif %}
+            {% endif %}
+        </section>
+    </main>
+{% endblock %}
