@@ -178,7 +178,7 @@ Réponses de sécurité (classes de `src/Security/`, branchées sur le firewall)
 | Non connecté (`entry_point` : `ApiAuthenticationEntryPoint`) | `401` `{ "error": "…" }` | redirection vers `/login` |
 | Connecté sans le rôle (`access_denied_handler` : `ApiAccessDeniedHandler`) | `403` `{ "error": "…" }` | page d'erreur Symfony |
 
-`access_control` : `^/api/admin` → `ROLE_ADMIN`, `^/utilisateur` → `ROLE_ABONNE`.
+`access_control` : `^/api/admin` → `ROLE_ADMIN`, `^/utilisateur` → `ROLE_ABONNE`, `^/mediatheque` et `^/api/medias` → `ROLE_AUTEUR`.
 
 Un utilisateur dont le rôle est modifié est déconnecté à sa requête suivante (Symfony compare les rôles de la session à ceux de la base).
 | Route          | Nom               | Rôle                                                          | Accès       |
@@ -218,7 +218,7 @@ Format d'un utilisateur : `{ "id", "email", "pseudo", "role": { "id", "code", "l
 
 Erreurs : `400` corps invalide (validé avec le composant Validator), `401` non connecté, `403` pas admin, `404` utilisateur ou rôle introuvable, `422` un admin modifie son propre rôle.
 
-**Médiathèque** — `MediaController`. Routes publiques pour l'instant : l'authentification de l'API reste à définir.
+**Médiathèque** — `MediaController`. Réservée à `ROLE_AUTEUR` : `401` si non connecté, `403` sinon (réponses JSON de `src/Security/`).
 
 | Méthode  | Route             | Nom                | Entrée                                                                                         | Réponses                                                                                   |
 | -------- | ----------------- | ------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |

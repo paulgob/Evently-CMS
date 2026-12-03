@@ -52,6 +52,7 @@ security:
         - { path: ^/api/admin, roles: ROLE_ADMIN }
         - { path: ^/utilisateur, roles: ROLE_ABONNE }
         - { path: ^/mediatheque, roles: ROLE_AUTEUR }
+        - { path: ^/api/medias, roles: ROLE_AUTEUR }
         # - { path: ^/admin, roles: ROLE_ADMIN }
 
 when@test:

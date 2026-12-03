@@ -19,7 +19,7 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * API de la médiathèque.
  *
- * Routes publiques pour l'instant : l'authentification de l'API reste à définir.
+ * Réservées à ROLE_AUTEUR (access_control de security.yaml).
  * Erreurs : { "error": "..." } (404, 400) ou { "errors": { "champ": ["..."] } } (422).
  */
 #[Route('/api/medias')]
