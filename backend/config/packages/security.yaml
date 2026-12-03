@@ -19,6 +19,10 @@ security:
             lazy: true
             provider: app_user_provider
 
+            # API (/api) : 401 / 403 en JSON au lieu d'une redirection vers /login ou d'une page HTML
+            entry_point: App\Security\ApiAuthenticationEntryPoint
+            access_denied_handler: App\Security\ApiAccessDeniedHandler
+
             form_login:
                 login_path: app_login
                 check_path: app_login
@@ -45,6 +49,7 @@ security:
 
     # Note: Only the *first* matching rule is applied
     access_control:
+        - { path: ^/api/admin, roles: ROLE_ADMIN }
         - { path: ^/utilisateur, roles: ROLE_ABONNE }
         # - { path: ^/admin, roles: ROLE_ADMIN }
 
