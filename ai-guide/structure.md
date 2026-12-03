@@ -2,20 +2,23 @@
 
 Ce fichier décrit la structure **actuellement en place**. Le mettre à jour à chaque ajout d'entité, de route d'API, de composant ou de service Docker.
 
+Le fonctionnement d'ensemble (qui sert quoi, session, redirection de Symfony vers React) est expliqué dans le `README.md` à la racine.
+
 ## Arborescence
 
 ```
 Evently-CMS/
 ├── .env                      # Identifiants MySQL de dev, lus par Docker Compose
 ├── compose.yaml              # Services Docker (backend, frontend, db, phpmyadmin)
+├── README.md                 # Présentation, démarrage, architecture back ↔ front
 ├── Claude.md                 # Consignes pour l'IA
 ├── ai-guide/
 │   ├── design.md             # Direction artistique, palette, typographie
 │   ├── lessons.md            # Règles apprises au fil des corrections
 │   └── structure.md          # Ce fichier
 ├── backend/                  # Symfony 7.4 (API + back-office)
-│   ├── Dockerfile            # Image PHP 8.4 CLI + Composer
-│   ├── .env                  # Variables par défaut (commité)
+│   ├── Dockerfile            # Image PHP 8.4 CLI + Composer, applique les migrations au démarrage
+│   ├── .env                  # Variables par défaut, dont FRONTEND_URL (commité)
 │   ├── .env.dev              # APP_SECRET de dev (commité)
 │   ├── composer.json
 │   ├── bin/console
@@ -31,27 +34,29 @@ Evently-CMS/
 │   │   └── uploads/medias/   # Fichiers des médias envoyés (non commité)
 │   ├── src/
 │   │   ├── Kernel.php
-│   │   ├── Controller/       # RegistrationController, SecurityController, UtilisateurController, MediathequeController (pages HTML)
-│   │   │   └── Api/          # Contrôleurs de l'API JSON (préfixe /api) : MediaController
+│   │   ├── Controller/       # AdminController, RegistrationController, SecurityController, UtilisateurController, MediathequeController (pages HTML)
+│   │   │   └── Api/          # Contrôleurs JSON sous /api : AdminUtilisateurController, MediaController
 │   │   ├── Entity/           # Entités Doctrine (Role, Utilisateur, Media)
-│   │   ├── Exception/        # Exceptions métier (MediaInvalideException)
+│   │   ├── Exception/        # Exceptions métier (MediaInvalideException, RoleChangeNotAllowedException)
 │   │   ├── Form/             # RegistrationFormType
 │   │   ├── Repository/       # Un repository par entité
-│   │   └── Service/          # Logique métier (InitialRoleAssigner, Media*)
+│   │   ├── Security/         # Réponses JSON 401 / 403 pour l'API
+│   │   └── Service/          # Logique métier (InitialRoleAssigner, UserRoleUpdater, Media*)
 │   ├── templates/            # Twig du back-office (base, registration/, security/, mediatheque/)
 │   └── var/                  # Cache et logs (non commité)
 └── frontend/                 # React 19 + Vite 8
-    ├── index.html
+    ├── index.html            # Page unique de la SPA (div#root)
     ├── package.json
     ├── vite.config.js        # Proxy /api -> Symfony
     ├── .oxlintrc.json        # Linter (oxlint)
     ├── public/               # Fichiers statiques (favicon.svg, icons.svg)
     └── src/
-        ├── main.jsx          # Point d'entrée React
-        ├── App.jsx           # Composant racine (encore le gabarit Vite par défaut)
-        ├── App.css
-        ├── index.css
-        └── assets/
+        ├── main.jsx          # Point d'entrée React (monte <App /> dans #root)
+        ├── App.jsx           # Composant racine : déclare les routes React Router
+        ├── api/              # Appels à l'API Symfony (requestJson)
+        ├── pages/            # Un composant par page (Home, AssignRoles)
+        ├── components/       # Composants (RoleForm, RoleRow)
+        └── assets/           # Vide pour le moment
 ```
 
 Non commités : `backend/vendor/`, `backend/var/`, `backend/public/uploads/`, `backend/.env.local`, `frontend/node_modules/`, `frontend/dist/`.
@@ -62,13 +67,13 @@ Démarrage : `docker compose up` à la racine.
 
 | Service      | Image / build        | Port hôte | Rôle                                                        |
 | ------------ | -------------------- | --------- | ----------------------------------------------------------- |
-| `backend`    | `./backend` (PHP 8.4) | 8000      | `composer install` puis serveur PHP intégré sur `public/`   |
+| `backend`    | `./backend` (PHP 8.4) | 8000      | `composer install`, migrations Doctrine, puis serveur PHP intégré sur `public/` |
 | `frontend`   | `node:22`            | 5173      | `npm install` puis `npm run dev` (Vite)                     |
-| `db`         | `mysql:8.4`          | —         | Base `evently`, volume `db_data`                            |
+| `db`         | `mysql:8.4`          | —         | Base `evently`, volume `db_data`, healthcheck avant le démarrage du back |
 | `phpmyadmin` | `phpmyadmin:5`       | 8080      | Administration de la base (identifiants du `.env`)          |
 
 - Les identifiants MySQL (`MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`) sont définis dans le `.env` à la racine, jamais en dur dans `compose.yaml`.
-- Le front appelle le back via le proxy Vite : toute requête vers `/api` est redirigée vers `API_URL` (`http://backend:8000` dans Docker, `http://127.0.0.1:8000` hors Docker).
+- Le front appelle le back via le proxy Vite : toute requête vers `/api` est redirigée vers `API_URL` (`http://backend:8000` dans Docker, `http://127.0.0.1:8000` hors Docker). Le chemin n'est pas réécrit : les routes Symfony doivent elles-mêmes commencer par `/api`.
 - Le back se connecte à MySQL via `DATABASE_URL`, construite dans `compose.yaml` à partir des variables du `.env` racine (elle remplace la valeur par défaut de `backend/.env`), hôte `db`.
 
 ## Back (Symfony)
@@ -102,9 +107,9 @@ Mapping Doctrine par attributs PHP, stratégie de nommage `underscore` (proprié
 | `pseudo`          | string(50)         | unique (`UNIQ_UTILISATEUR_PSEUDO`)     |
 | `motDePasse`      | string(255)        |                                        |
 | `dateInscription` | DateTimeImmutable  | initialisée dans le constructeur       |
-| `role`            | ManyToOne → `Role` | obligatoire (colonne `role_id`, clé étrangère) |
+| `role`            | `Role`             | ManyToOne, obligatoire (colonne `role_id`) |
 
-`Utilisateur` implémente `UserInterface` et `PasswordAuthenticatedUserInterface` : identifiant = `email`, `getPassword()` renvoie `motDePasse` (haché), `getRoles()` renvoie le `code` du `Role` relié (ex. `ROLE_ABONNE`).
+`Utilisateur` implémente `UserInterface` et `PasswordAuthenticatedUserInterface` : identifiant = `email`, `getPassword()` renvoie `motDePasse` (haché), `getRoles()` renvoie le `code` du rôle relié (ex. `['ROLE_ADMIN']`).
 
 **`Media`** — table `media` (médiathèque : images réutilisables dans les articles)
 
@@ -125,6 +130,34 @@ Mapping Doctrine par attributs PHP, stratégie de nommage `underscore` (proprié
 
 Relations : `Utilisateur` → `Role` (obligatoire) et `Media` → `Utilisateur` (facultative). Aucune relation inverse : `Role` et `Utilisateur` n'ont pas de collection.
 
+### Rôles
+
+Les rôles sont des lignes de la table `role`, insérées par migration :
+
+| Code               | Libellé                  |
+| ------------------ | ------------------------ |
+| `ROLE_ABONNE`      | Abonné                   |
+| `ROLE_AUTEUR`      | Auteur                   |
+| `ROLE_DESIGNER`    | Designer                 |
+| `ROLE_FOURNISSEUR` | Fournisseur de données   |
+| `ROLE_ADMIN`       | Administrateur           |
+
+Hiérarchie (`role_hierarchy` dans `security.yaml`) : `ROLE_AUTEUR`, `ROLE_DESIGNER` et `ROLE_FOURNISSEUR` héritent de `ROLE_ABONNE` ; `ROLE_ADMIN` hérite des trois. Le visiteur non connecté n'a pas de rôle.
+
+### Services
+
+| Service               | Rôle                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------- |
+| `InitialRoleAssigner` | À l'inscription : `ROLE_ADMIN` si la table `utilisateur` est vide, sinon `ROLE_ABONNE` |
+| `UserRoleUpdater`     | Change le rôle d'un utilisateur ; lève `RoleChangeNotAllowedException` si l'admin vise son propre compte |
+| `MediaStorage`          | Seule classe qui écrit et supprime les fichiers (dossier du paramètre `app.media_directory` = `public/uploads/medias`) ; nom aléatoire, URL publique |
+| `MediaUploader`         | Valide le fichier (type réel vérifié sur le contenu, taille), évite les doublons via l'empreinte SHA-256, lit les dimensions, enregistre ; supprime le fichier si l'enregistrement échoue |
+| `MediaUploadResult`     | Résultat de `MediaUploader::upload()` : le média et `created` (`true` → `201`, `false` → `200`)                                   |
+| `MediaEditor`           | Modifie `texteAlternatif` et `titre` ; supprime un média (ligne en base, puis fichier)                                            |
+| `MediaNormalizer`       | Transforme un `Media` en tableau JSON (format ci-dessus)                                                                          |
+
+`MediaInvalideException` (dans `src/Exception/`) porte les erreurs par champ ; le contrôleur la transforme en `422`. Pour accepter un nouveau format de fichier, modifier `MediaUploader::ALLOWED_MIME_TYPES`. La taille maximale (`MediaUploader::MAX_SIZE`, 2 Mo) ne doit pas dépasser `upload_max_filesize` de PHP, aujourd'hui à 2 Mo (valeur par défaut, le `Dockerfile` ne la change pas).
+
 ### Migrations
 
 | Version                 | Contenu                                                                                          |
@@ -136,13 +169,23 @@ Relations : `Utilisateur` → `Role` (obligatoire) et `Media` → `Utilisateur` 
 
 ### Sécurité et pages du back-office (Twig)
 
-Firewall `main` : provider sur `Utilisateur::email`, authentification `form_login` avec CSRF, session par cookie.
+Firewall `main` : provider sur `Utilisateur::email`, authentification `form_login` avec CSRF, session par cookie (`PHPSESSID`). Après connexion, redirection vers `app_utilisateur` ; après déconnexion, vers `app_login`.
 
+Réponses de sécurité (classes de `src/Security/`, branchées sur le firewall) :
+
+| Cas                              | Chemin `/api…`                         | Autres chemins                    |
+| -------------------------------- | -------------------------------------- | --------------------------------- |
+| Non connecté (`entry_point` : `ApiAuthenticationEntryPoint`) | `401` `{ "error": "…" }` | redirection vers `/login` |
+| Connecté sans le rôle (`access_denied_handler` : `ApiAccessDeniedHandler`) | `403` `{ "error": "…" }` | page d'erreur Symfony |
+
+`access_control` : `^/api/admin` → `ROLE_ADMIN`, `^/utilisateur` → `ROLE_ABONNE`.
+
+Un utilisateur dont le rôle est modifié est déconnecté à sa requête suivante (Symfony compare les rôles de la session à ceux de la base).
 | Route          | Nom               | Rôle                                                          | Accès       |
 | -------------- | ----------------- | ------------------------------------------------------------- | ----------- |
-| `/register`    | `app_register`    | Formulaire d'inscription (email, pseudo, mot de passe, CGU)   | public      |
-| `/login`       | `app_login`       | Formulaire de connexion (affichage + traitement par le firewall) | public   |
-| `/logout`      | `app_logout`      | Déconnexion (interceptée par le firewall) → `/login`          | —           |
+| `/register`    | `app_register`    | Formulaire d'inscription (email, pseudo, mot de passe, CGU), attribue le rôle initial | public |
+| `/login`       | `app_login`       | Formulaire de connexion (affichage + traitement par le firewall) ; redirige si déjà connecté | public |
+| `/logout`      | `app_logout`      | Déconnexion (interceptée par le firewall) → `/login`          | —             |
 | `/utilisateur` | `app_utilisateur` | Page d'accueil après connexion (JSON provisoire)              | `ROLE_ABONNE` |
 | `/mediatheque` | `app_mediatheque` | Liste paginée (24 par page) des médias, avec formulaire d'ajout | `ROLE_AUTEUR` |
 | `/mediatheque/ajouter` | `app_mediatheque_upload` | Envoi d'une image (POST, CSRF `media_upload`) → retour à la liste | `ROLE_AUTEUR` |
@@ -151,11 +194,29 @@ Firewall `main` : provider sur `Utilisateur::email`, authentification `form_logi
 
 Les pages `/mediatheque` sont du HTML simple sans CSS. Elles réutilisent `MediaUploader`, `MediaEditor` et `MediaNormalizer`, comme l'API. Les messages de succès et d'erreur passent par les messages flash. La suppression ne vérifie pas encore l'usage par un article (TODO).
 
-Rôles : `ROLE_ADMIN` inclut `ROLE_AUTEUR`, `ROLE_DESIGNER` et `ROLE_FOURNISSEUR`, qui incluent chacun `ROLE_ABONNE` (`role_hierarchy` dans `security.yaml`). À l'inscription, `InitialRoleAssigner` donne `ROLE_ADMIN` au tout premier utilisateur et `ROLE_ABONNE` aux suivants.
+### Routes relais vers le front
+
+Routes Symfony qui redirigent (302) vers une page React, pour pouvoir y envoyer l'utilisateur avec `redirectToRoute()` ou `path()`. L'URL du front est lue dans la variable d'environnement `FRONTEND_URL` (`http://localhost:5173` en dev, URL vue par le navigateur et non nom de service Docker). Fonctionnement détaillé dans le `README.md`.
+
+| Route          | Nom               | Contrôleur               | Redirige vers                 | Accès        |
+| -------------- | ----------------- | ------------------------ | ----------------------------- | ------------ |
+| `/admin/roles` | `app_admin_roles` | `AdminController::roles` | `FRONTEND_URL` + `/admin/roles` | `ROLE_ADMIN` |
 
 ### Routes d'API
 
-Les routes sont déclarées par attributs `#[Route]` dans `src/Controller/Api/` et toutes préfixées par `/api` (préfixe attendu par le proxy Vite).
+Déclarées par attributs `#[Route]` dans `src/Controller/Api/`, toutes préfixées par `/api` (préfixe attendu par le proxy Vite). Les erreurs de l'administration ont le format `{ "error": "message en français" }`.
+
+**`AdminUtilisateurController`** — préfixe `/api/admin`, `ROLE_ADMIN`
+
+| Méthode | Route                               | Nom                          | Corps             | Succès |
+| ------- | ----------------------------------- | ---------------------------- | ----------------- | ------ |
+| `GET`   | `/api/admin/utilisateurs`           | `api_admin_utilisateurs`     | —                 | `200` liste des utilisateurs, triée par pseudo |
+| `GET`   | `/api/admin/roles`                  | `api_admin_roles`            | —                 | `200` `[{ "id", "code", "libelle" }]`, triée par id |
+| `PATCH` | `/api/admin/utilisateurs/{id}/role` | `api_admin_utilisateur_role` | `{ "roleId": 3 }` | `200` utilisateur mis à jour |
+
+Format d'un utilisateur : `{ "id", "email", "pseudo", "role": { "id", "code", "libelle" }, "isCurrentUser": bool }` (`isCurrentUser` : vrai pour l'admin qui fait la requête).
+
+Erreurs : `400` corps invalide (validé avec le composant Validator), `401` non connecté, `403` pas admin, `404` utilisateur ou rôle introuvable, `422` un admin modifie son propre rôle.
 
 **Médiathèque** — `MediaController`. Routes publiques pour l'instant : l'authentification de l'API reste à définir.
 
@@ -179,31 +240,37 @@ Format des erreurs : `{ "error": "Média introuvable." }` pour `404` et `400`, `
 
 Les images sont servies directement par le serveur web à l'adresse `url`. Le proxy Vite ne redirige que `/api` : pour afficher une image depuis le front en développement, il faudra y ajouter `/uploads`.
 
-### Services
-
-| Classe                  | Rôle                                                                                                                              |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `MediaStorage`          | Seule classe qui écrit et supprime les fichiers (dossier du paramètre `app.media_directory` = `public/uploads/medias`) ; nom aléatoire, URL publique |
-| `MediaUploader`         | Valide le fichier (type réel vérifié sur le contenu, taille), évite les doublons via l'empreinte SHA-256, lit les dimensions, enregistre ; supprime le fichier si l'enregistrement échoue |
-| `MediaUploadResult`     | Résultat de `MediaUploader::upload()` : le média et `created` (`true` → `201`, `false` → `200`)                                   |
-| `MediaEditor`           | Modifie `texteAlternatif` et `titre` ; supprime un média (ligne en base, puis fichier)                                            |
-| `MediaNormalizer`       | Transforme un `Media` en tableau JSON (format ci-dessus)                                                                          |
-| `InitialRoleAssigner`   | Attribue le rôle initial à l'inscription                                                                                          |
-
-`MediaInvalideException` (dans `src/Exception/`) porte les erreurs par champ ; le contrôleur la transforme en `422`. Pour accepter un nouveau format de fichier, modifier `MediaUploader::ALLOWED_MIME_TYPES`. La taille maximale (`MediaUploader::MAX_SIZE`, 2 Mo) ne doit pas dépasser `upload_max_filesize` de PHP, aujourd'hui à 2 Mo (valeur par défaut, le `Dockerfile` ne la change pas).
-
 ## Front (React)
 
 ### Dépendances
 
 - `react`, `react-dom` (19)
+- `react-router` (8) : routage côté client (`BrowserRouter`, `Routes`, `Route`)
 - Dev : `vite`, `@vitejs/plugin-react`, `oxlint`
 
 Tailwind CSS et Chart.js (stack imposée) ne sont pas encore installés.
 
+### Pages et routes
+
+Les routes sont déclarées dans `App.jsx` avec React Router. Le serveur de dev Vite renvoie `index.html` pour toute URL, ce qui permet d'ouvrir ou de recharger directement une page.
+
+| URL            | Fichier                 | Export par défaut | Contenu                | Route relais Symfony |
+| -------------- | ----------------------- | ----------------- | ---------------------- | -------------------- |
+| `/`            | `pages/Home.jsx`        | `Home`            | Titre d'accueil        | —                    |
+| `/admin/roles` | `pages/AssignRoles.jsx` | `AdminRolesPage`  | Titre + `<RoleForm />` | `app_admin_roles`    |
+
 ### Composants
 
-Aucun composant applicatif pour le moment : `App.jsx` contient encore le gabarit par défaut de Vite.
+| Fichier                   | Contenu                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `components/RoleForm.jsx` | Tableau des utilisateurs : charge utilisateurs et rôles (`GET /api/admin/…`), états chargement / erreur / succès |
+| `components/RoleRow.jsx`  | Une ligne : `<select>` du rôle + bouton « Enregistrer » (`PATCH`), état propre à la ligne ; verrouillée pour l'admin connecté |
+
+Pas encore de style : HTML sémantique uniquement, en attendant Tailwind et la charte de `design.md`.
+
+### Appels API
+
+`api/requestJson.js` : `requestJson(url, { method, body })` envoie et reçoit du JSON et renvoie la réponse décodée. En cas d'échec, lève une `Error` dont le message est prêt à afficher : le champ `error` de l'API, ou un message générique si le serveur est injoignable.
 
 ### Scripts
 
@@ -221,3 +288,5 @@ Aucun composant applicatif pour le moment : `App.jsx` contient encore le gabarit
 - **Setters** : retournent `static` pour permettre le chaînage.
 - **Routes d'API** : contrôleurs dans `src/Controller/Api/`, noms de route `api_<ressource>_<action>`, URL au pluriel (`/api/medias`).
 - **Services** : classes dans `src/Service/` préfixées par l'entité qu'elles traitent (`MediaUploader`, `MediaStorage`…), sans configuration dans `services.yaml` (autowiring) sauf pour un paramètre (`app.media_directory`).
+- **Rôles** : code `ROLE_<NOM>` en majuscules, libellé en français.
+- **Front** : un fichier par composant, en PascalCase (`RoleForm.jsx`) ; les pages dans `src/pages/`, les composants réutilisables dans `src/components/`.
