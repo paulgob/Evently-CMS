@@ -1,5 +1,6 @@
 import { useState } from "react";
 import requestJson from "../api/requestJson.js";
+import Button from "./Button.jsx";
 
 /**
  * Ligne du tableau des rôles : un utilisateur, le choix de son rôle et le bouton d'enregistrement.
@@ -48,9 +49,7 @@ export default function RoleRow({ user, roles }) {
                     <p>Vous ne pouvez pas modifier votre propre rôle.</p>
                 ) : (
                     <>
-                        <button type="button" onClick={handleSave}>
-                            Enregistrer
-                        </button>
+                        <Button texte="Enregistrer" onClick={handleSave} />
                     </>
                 )}
             </td>
