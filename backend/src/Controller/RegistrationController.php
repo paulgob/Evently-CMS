@@ -8,20 +8,30 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\JsonException;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use App\Service\InitialRoleAssigner;
 
 class RegistrationController extends AbstractController
 {
-    #[Route('/register', name: 'app_register')]
-    public function register(Request $request, UserPasswordHasherInterface $userPasswordHasher, EntityManagerInterface $entityManager, InitialRoleAssigner $roleAssigner): Response
+    #[Route('/api/register', name: 'api_register', methods: ['POST'])]
+    public function register(Request $request, UserPasswordHasherInterface $userPasswordHasher, EntityManagerInterface $entityManager, InitialRoleAssigner $roleAssigner): JsonResponse
     {
-        $user = new Utilisateur();
-        $form = $this->createForm(RegistrationFormType::class, $user);
-        $form->handleRequest($request);
+     try {
+            $data = $request->toArray();
+        } catch (JsonException) {
+            return $this->json(['error' => 'Requête JSON invalide.'], Response::HTTP_BAD_REQUEST);
+        }
 
-        if ($form->isSubmitted() && $form->isValid()) {
+        $user = new Utilisateur();
+        $form = $this->createForm(RegistrationFormType::class, $user, [
+            'csrf_protection' => false,
+        ]);
+        $form->submit($data);
+
+        if ($form->isValid()) {
             /** @var string $plainPassword */
             $plainPassword = $form->get('plainPassword')->getData();
 
@@ -31,11 +41,9 @@ class RegistrationController extends AbstractController
             $entityManager->persist($user);
             $entityManager->flush();
 
-            return $this->redirectToRoute('app_login');
+            return $this->json(['message' => 'Compte créé.'], Response::HTTP_CREATED);
         }
 
-        return $this->render('registration/register.html.twig', [
-            'registrationForm' => $form,
-        ]);
+        return $this->json(['message' => 'Erreur lors de la création du compte.'], Response::HTTP_BAD_REQUEST);
     }
 }
