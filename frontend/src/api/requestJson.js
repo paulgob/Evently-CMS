@@ -8,9 +8,9 @@ export default async function requestJson(url, method = "GET", body = null) {
             headers: { "Content-Type": "application/json" },
             body: body ? JSON.stringify(body) : null,
         });
-        if (!response.ok) {
+    if (!response.ok) {
             throw new Error(`Response status: ${response.status}`);
-        }
+    }
 
         const result = await response.json();
         console.log(result);
