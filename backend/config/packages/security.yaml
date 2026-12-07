@@ -23,15 +23,21 @@ security:
             entry_point: App\Security\ApiAuthenticationEntryPoint
             access_denied_handler: App\Security\ApiAccessDeniedHandler
 
-            form_login:
-                login_path: app_login
-                check_path: app_login
-                enable_csrf: true
-                default_target_path: app_utilisateur
+            # Connexion symfony de base
+            # form_login:
+            #     login_path: app_login
+            #     check_path: app_login
+            #     enable_csrf: true
+            #     default_target_path: app_utilisateur
+
+            # Connexion via API (on passe par React)
+            json_login:
+                check_path: api_login
+                username_path: email
+                password_path: password
 
             logout:
-                path: app_logout
-                target: app_login
+                path: api_logout
 
             # Activate different ways to authenticate:
             # https://symfony.com/doc/current/security.html#the-firewall
