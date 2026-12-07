@@ -246,9 +246,10 @@ Les images sont servies directement par le serveur web à l'adresse `url`. Le pr
 
 - `react`, `react-dom` (19)
 - `react-router` (8) : routage côté client (`BrowserRouter`, `Routes`, `Route`)
+- `tailwindcss`, `@tailwindcss/vite` (4) : Tailwind chargé par le plugin Vite (`vite.config.js`) et importé dans `src/index.css` (`@import "tailwindcss";`), sans `tailwind.config.js` ni `postcss.config.js`
 - Dev : `vite`, `@vitejs/plugin-react`, `oxlint`
 
-Tailwind CSS et Chart.js (stack imposée) ne sont pas encore installés.
+Chart.js (stack imposée) n'est pas encore installé.
 
 ### Pages et routes
 
